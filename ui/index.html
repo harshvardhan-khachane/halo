@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>halo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%2350505a' stroke-width='5'/%3E%3Cpath d='M16 5a11 11 0 0 1 10.3 7.2' fill='none' stroke='%23f5c542' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* VOICE  work: a quiet instrument where light appears only on what you found
+   IDEA   the halo mark itself: a dim ring with one point of gold light. The interface is the dim ring; whatever has your attention gets the light
+   PICTURE the results and the preview; the selected result, the answer card and the line you are on are lit in gold
+   COLOUR warm charcoal by night or white by day, warm neutral ink, one gold for light (focus, selection, matches); language colours only as small rings
+   TYPE   Segoe UI Variable Display for the wordmark and titles, Segoe UI Variable Text for the interface, Cascadia Mono for code
+   LAYOUT laptop: filter rail | results | preview over a status bar; phone: results alone */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f0e0d);
+  --bg2:light-dark(#faf9f7,#151413);
+  --bg3:light-dark(#f1efeb,#1f1d1a);
+  --line:light-dark(#ebe8e3,#262420);
+  --line2:light-dark(#dbd7cf,#36332e);
+  --ink:light-dark(#1c1a17,#eeebe5);
+  --ink2:light-dark(#57534c,#aba69d);
+  --ink3:light-dark(#8e8980,#716c63);
+  --gold:light-dark(#c98a00,#f5c542);
+  --bead:light-dark(#f0b000,#fff4cc);
+  --track:light-dark(rgba(28,26,23,.17),rgba(238,235,229,.24));
+  --glow:color-mix(in oklab,var(--gold) 38%,transparent);
+  --lit:color-mix(in oklab,var(--gold) 62%,var(--line2));
+  --wash:light-dark(#fdf7e6,#1f1a0f);
+  --hit:light-dark(#f8e3a2,#514116);
+  --kw:light-dark(#b3364b,#f09d9d);
+  --st:light-dark(#3d6b2c,#a8c98a);
+  --nu:light-dark(#1f5f8b,#93c2de);
+  --fn:light-dark(#2b56a3,#98b8ee);
+  --ty:light-dark(#8a5713,#dcc196);
+  --cm:light-dark(#8e8980,#78736b);
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code","JetBrains Mono",Consolas,ui-monospace,monospace;
+  --rail:232px;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:13.5px/1.5 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+::selection{background:color-mix(in oklab,var(--gold) 32%,transparent)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border:3px solid transparent;border-radius:10px;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+kbd{font:11px/16px var(--mono);color:var(--ink3);border:1px solid var(--line2);border-radius:4px;padding:0 4px;background:var(--bg);display:inline-block;min-width:18px;text-align:center}
+svg.i{width:15px;height:15px;flex:none;color:var(--ink3);transition:color .15s}
+mark{background:var(--hit);color:inherit;border-radius:2px}
+mark span{color:inherit!important}
+.kw{color:var(--kw)}.st{color:var(--st)}.cm{color:var(--cm)}.nu{color:var(--nu)}.fn{color:var(--fn)}.ty{color:var(--ty)}.hd{color:var(--ink);font-weight:650}.b{font-weight:650}.lk{color:var(--fn)}
+
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+
+/* the mark: a faint ring with one point of gold light sweeping round it */
+.logo{display:inline-flex;align-items:baseline;font:760 31px/1 var(--display);letter-spacing:-.06em;color:var(--ink);user-select:none;cursor:pointer}
+.mark{position:relative;display:inline-block;width:.6em;height:.6em;margin-left:.045em;flex:none}
+.mark .track,.mark .spin,.mark .arc{position:absolute;inset:0;border-radius:50%}
+.mark .track{border:.125em solid var(--track)}
+.mark .spin{animation:spin 7s linear infinite}
+.mark .arc{background:conic-gradient(transparent 0turn,transparent .45turn,color-mix(in oklab,var(--gold) 28%,transparent) .78turn,var(--gold) 1turn);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - .125em),#000 calc(100% - .12em));mask:radial-gradient(farthest-side,transparent calc(100% - .125em),#000 calc(100% - .12em))}
+.mark i{position:absolute;left:50%;top:0;width:.125em;height:.125em;margin-left:-.0625em;border-radius:50%;background:var(--bead);box-shadow:0 0 .04em var(--gold),0 0 .2em .015em var(--gold)}
+.mark.still .spin{animation:none;transform:rotate(35deg)}
+body.busy .mark .spin,body.busy .mark.still .spin,body.working .mark .spin{animation:spin .9s linear infinite}
+@keyframes spin{from{transform:rotate(35deg)}to{transform:rotate(395deg)}}
+@media (prefers-reduced-motion:reduce){.mark .spin,body.busy .mark .spin{animation:none;transform:rotate(35deg)}}
+/* a share of the whole, drawn as the same ring */
+.share{width:14px;height:14px;border-radius:50%;flex:none;align-self:center;background:conic-gradient(var(--gold) calc(var(--p) * 1turn),var(--track) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}
+.rd{width:10px;height:10px;border-radius:50%;border:2px solid var(--c,var(--ink3));flex:none;margin:0 2.5px;transition:background .15s}
+
+/* search field */
+.search{position:relative;display:flex;align-items:center;height:36px;padding:0 10px 0 36px;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;transition:border-color .15s,box-shadow .15s}
+.search:focus-within{border-color:color-mix(in oklab,var(--gold) 50%,var(--line2));background:var(--bg);box-shadow:0 0 0 3px color-mix(in oklab,var(--gold) 15%,transparent)}
+.search>svg{position:absolute;left:12px;width:16px;height:16px;color:var(--ink3)}
+.search:focus-within>svg{color:var(--gold)}
+.inputwrap{position:relative;flex:1;align-self:stretch}
+#q,#ghost{position:absolute;inset:0;width:100%;border:0;outline:0;background:transparent;font:15px var(--sans);padding:0;margin:0}
+#q{caret-color:var(--gold)}
+#q::placeholder{color:var(--ink3)}
+#ghost{display:flex;align-items:center;white-space:pre;overflow:hidden;pointer-events:none;color:transparent}
+#ghost span{color:var(--ink3)}
+
+/* header: home is a centred column, results is a bar */
+header{display:grid;grid-template-columns:var(--rail) minmax(0,1fr) auto;align-items:center;height:56px;border-bottom:1px solid var(--line)}
+header .logo{padding-left:20px}
+header .search{max-width:760px;margin:0 16px 0 24px}
+.actions{display:flex;gap:4px;padding-right:12px}
+body.home header{display:flex;flex-direction:column;justify-content:flex-end;gap:32px;height:auto;padding:max(14vh,40px) 16px 0;border:0}
+body.home .logo{font-size:100px;padding:0}
+body.home header .search{width:min(640px,100%);max-width:none;height:50px;margin:0;border-radius:25px;padding-left:46px;background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px -16px rgba(0,0,0,.4)}
+body.home header .search:focus-within{border-color:color-mix(in oklab,var(--gold) 42%,var(--line2));box-shadow:0 0 0 4px color-mix(in oklab,var(--gold) 9%,transparent),0 12px 40px -20px var(--glow)}
+body.home .search>svg{left:18px;width:18px;height:18px}
+body.home #q,body.home #ghost{font-size:16px}
+body.home .search kbd{margin-right:6px}
+body.home .actions{position:fixed;top:12px;right:0}
+
+.btn{height:28px;padding:0 10px;border:1px solid var(--line2);background:var(--bg);border-radius:6px;font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--bg3)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--ink2)}
+.btn.quiet:hover{background:var(--bg3);color:var(--ink)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.primary:hover{opacity:.88}
+.btn.lit{background:var(--wash);border-color:var(--lit)}
+.btn.lit:hover{background:color-mix(in oklab,var(--gold) 16%,var(--bg))}
+.btn kbd{border:0;background:none;padding:0;min-width:0;color:inherit;opacity:.55}
+
+/* home */
+#home{display:none;overflow:auto;padding:0 16px 32px}
+body.home #home{display:block}
+.home-in{width:min(640px,100%);margin:40px auto 0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:36px}
+.home-in h2{font:600 13px var(--display);color:var(--ink2);margin:0 0 6px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.list .lb{font-weight:550;white-space:nowrap}
+.list .pt{flex:1;color:var(--ink3);font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .n{color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.list button{border:0;background:none;padding:0;cursor:pointer;font:12.5px var(--mono);color:var(--ink);white-space:nowrap;transition:color .15s}
+.list button:hover{color:var(--gold)}
+.list .d{color:var(--ink3);font-size:12.5px;margin-left:auto;text-align:right}
+.total{color:var(--ink3);font-size:12.5px;margin:10px 0 0}
+.first-run{grid-column:1/-1;color:var(--ink2);line-height:1.7;text-align:center}
+.first-run p{margin:0 0 14px}
+
+/* results layout */
+main{display:none;grid-template-columns:var(--rail) minmax(0,1fr) minmax(0,1fr);min-height:0}
+body.results main{display:grid}
+#rail{overflow-y:auto;padding:10px 10px 24px;border-right:1px solid var(--line)}
+.facet h3{font:600 12px var(--display);color:var(--ink3);margin:14px 10px 4px}
+.facet button{display:flex;align-items:center;gap:9px;width:100%;height:28px;padding:0 10px;border:0;background:none;color:var(--ink2);border-radius:6px;cursor:pointer;text-align:left}
+.facet button:hover{background:var(--bg3);color:var(--ink)}
+.facet button.on{background:var(--bg3);color:var(--ink);font-weight:550}
+.facet button.on svg.i{color:var(--gold)}
+.facet button.on .rd{background:var(--c,var(--ink3))}
+.facet .lbl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.facet .n{color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums;font-weight:400}
+.clear{margin:14px 10px 0;border:0;background:none;color:var(--gold);cursor:pointer;padding:0;font-size:12.5px;font-weight:550}
+#results{overflow-y:auto;padding:16px 24px 40px}
+.notice{margin:0 0 14px;color:var(--ink2)}
+.notice b{color:var(--ink);font-weight:600}
+.notice a{color:var(--gold);font-weight:600;cursor:pointer}
+.notice a:hover{text-decoration:underline}
+.notice.err{color:light-dark(#b42318,#ff8a80);font-family:var(--mono);font-size:12.5px}
+
+/* a result: file header + excerpt; the selected one is lit */
+.hit{border:1px solid var(--line);border-radius:8px;margin:0 0 12px;overflow:hidden;cursor:pointer;background:var(--bg);transition:border-color .15s,box-shadow .2s}
+.hit:hover{border-color:var(--line2)}
+.hit.sel{border-color:var(--lit);box-shadow:0 0 0 1px color-mix(in oklab,var(--gold) 40%,transparent),0 0 30px -12px var(--glow)}
+.hh{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--bg2);border-bottom:1px solid var(--line);transition:background .15s}
+.hit.sel .hh{background:var(--wash)}
+.hit.sel .hh svg.i{color:var(--gold)}
+.hh .p{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink3);font-size:13px}
+.hh .p a{color:var(--ink);font-weight:600}
+.hh .p a:hover{text-decoration:underline;text-decoration-color:var(--gold)}
+.hh .ln{color:var(--ink3);font:12px var(--mono);white-space:nowrap}
+.hh .meta{margin-left:auto;display:flex;gap:14px;color:var(--ink3);font-size:12px;white-space:nowrap;padding-left:10px}
+.code{font:12.5px/1.65 var(--mono);font-variant-ligatures:none;padding:6px 0;overflow:hidden}
+.code .l{display:flex;white-space:pre}
+.code .n{width:56px;flex:none;text-align:right;padding-right:16px;color:var(--ink3);user-select:none}
+.code .t{overflow:hidden;text-overflow:ellipsis;padding-right:12px;tab-size:4}
+.code .gap{height:1px;background:var(--line);margin:5px 0}
+.code .l.def{background:var(--wash)}
+.code .l.def .n{color:var(--gold)}
+.syms{display:flex;flex-wrap:wrap;gap:4px 6px;padding:0 12px 10px 56px}
+.syms span{font:11.5px/20px var(--mono);color:var(--ink2);background:var(--bg3);border-radius:4px;padding:0 6px}
+.prose{padding:10px 14px 12px}
+.prose .tt{display:block;font:600 15px var(--display);margin:0 0 4px;color:var(--ink)}
+.prose .tt:hover{text-decoration:underline;text-decoration-color:var(--gold)}
+.prose p{margin:0;color:var(--ink2);line-height:1.55}
+.prose p+p{margin-top:4px}
+
+/* the answer: what the halo found, lit */
+.answer{border:1px solid var(--line2);border-radius:10px;margin:0 0 18px;overflow:hidden;cursor:pointer;transition:border-color .15s,box-shadow .2s}
+.answer:hover{border-color:color-mix(in oklab,var(--gold) 35%,var(--line2))}
+.answer.sel{border-color:var(--lit);box-shadow:0 0 0 1px color-mix(in oklab,var(--gold) 40%,transparent),0 0 36px -14px var(--glow)}
+.answer .ah{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:10px 14px;background:var(--bg2);transition:background .15s}
+.answer.sel .ah{background:var(--wash)}
+.answer .ah .mark{font-size:24px;margin:0}
+.answer .al{flex:none;color:var(--gold);font-size:12.5px;font-weight:600;white-space:nowrap}
+.answer .an{font:600 15px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.answer .an.sans{font:650 17px var(--display);order:3;flex-basis:100%;white-space:normal;letter-spacing:-.01em}
+.answer .ap{margin-left:auto;max-width:55%;color:var(--ink3);font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.answer .ap:hover{color:var(--ink)}
+.answer .code{border-top:1px solid var(--line);max-height:380px;overflow:auto}
+.answer .prose{border-top:1px solid var(--line);padding:12px 14px 14px}
+.answer .prose p{color:var(--ink);font-size:14px}
+.answer .prose p+p{margin-top:8px}
+.more{width:100%;justify-content:center;height:34px;margin-top:4px}
+.empty{color:var(--ink2);line-height:1.7;max-width:560px}
+.empty h2{font:650 16px var(--display);color:var(--ink);margin:4px 0 6px}
+.empty ul{margin:0 0 14px;padding-left:18px}
+.empty code{font:12.5px var(--mono);color:var(--ink)}
+.empty .webs{display:flex;gap:6px;flex-wrap:wrap}
+
+/* preview */
+#preview{display:flex;flex-direction:column;min-height:0;background:var(--bg2);border-left:1px solid var(--line)}
+#pvhead{display:flex;align-items:center;gap:6px;height:44px;flex:none;padding:0 10px 0 16px;border-bottom:1px solid var(--line)}
+#pvpath{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink3);font:12.5px var(--mono)}
+#pvpath b{color:var(--ink);font-weight:600}
+#pvpath.web{font:13px var(--sans)}
+#pvbody{position:relative;flex:1;min-height:0;display:flex}
+#pvcode{flex:1;overflow:auto;font:12.5px/1.65 var(--mono);font-variant-ligatures:none;padding:10px 0 45vh}
+#pvcode .l{display:flex;white-space:pre;content-visibility:auto;contain-intrinsic-size:auto 20.6px}
+#pvcode .n{position:sticky;left:0;width:60px;flex:none;text-align:right;padding-right:16px;color:var(--ink3);background:var(--bg2);user-select:none;opacity:.7}
+#pvcode .t{padding-right:28px;tab-size:4}
+#pvcode .l.mt .n{opacity:1;color:var(--ink2)}
+#pvcode .l.focus{background:var(--wash)}
+#pvcode .l.focus .n{background:var(--wash);color:var(--gold);opacity:1}
+#pvcode .l.focus .n::before{content:"";position:absolute;right:5px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--bead);box-shadow:0 0 6px var(--gold)}
+#pvcode.prose{font:15px/1.7 var(--sans);padding:24px 32px 45vh;color:var(--ink2)}
+#pvcode.prose .l{display:block;white-space:pre-wrap;max-width:72ch;margin:0 0 .6em;contain-intrinsic-size:auto 26px}
+#pvcode.prose .n{display:none}
+#pvcode.prose .l.h{color:var(--ink);font:650 1.15em/1.4 var(--display);margin-top:1.2em}
+#pvcode.prose .l.focus{border-radius:4px;box-shadow:-8px 0 0 var(--wash),8px 0 0 var(--wash)}
+#minimap{width:10px;flex:none;position:relative;border-left:1px solid var(--line)}
+#minimap i{position:absolute;left:2px;right:2px;height:2px;background:color-mix(in oklab,var(--gold) 70%,transparent);cursor:pointer}
+#minimap i.f{left:1px;right:1px;height:4px;border-radius:2px;background:var(--bead);box-shadow:0 0 6px var(--gold)}
+#pvempty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:var(--ink3);pointer-events:none}
+#pvempty .mark{font-size:150px;opacity:.55}
+
+/* status bar */
+#status{display:flex;align-items:center;gap:10px;height:28px;padding:0 14px;border-top:1px solid var(--line);background:var(--bg2);color:var(--ink3);font-size:12px;white-space:nowrap;overflow:hidden}
+#status .mark{font-size:20px;margin:0}
+#status .r{margin-left:auto;display:flex;gap:16px}
+#status .r span{display:flex;align-items:center;gap:6px}
+body.home #status{background:transparent;border-color:transparent}
+
+/* dialogs */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;z-index:50}
+.overlay.open{display:flex}
+.modal{width:min(620px,100%);max-height:76vh;overflow:auto;background:var(--bg);border:1px solid var(--line2);border-radius:12px;box-shadow:0 24px 64px -24px rgba(0,0,0,.55)}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}
+.mh h2{margin:0;font:650 16px var(--display)}
+.mb{padding:0 16px 16px}
+.mb h3{font:600 13px var(--display);color:var(--ink2);margin:18px 0 6px}
+.row{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.row .lb{font-weight:550;white-space:nowrap}
+.row .pt{flex:1;color:var(--ink3);font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n{color:var(--ink2);font-variant-numeric:tabular-nums}
+.field{display:flex;gap:8px}
+.field input,.field select{height:32px;border:1px solid var(--line2);background:var(--bg);border-radius:6px;padding:0 10px;outline:0;font-size:13px}
+.field input{flex:1;font-family:var(--mono);font-size:12.5px;caret-color:var(--gold)}
+.field input:focus,.field select:focus{border-color:var(--lit);box-shadow:0 0 0 3px color-mix(in oklab,var(--gold) 15%,transparent)}
+.field .btn{height:32px}
+#job{display:none;align-items:center;gap:10px;margin:16px 0 0;color:var(--ink2)}
+#job.on{display:flex}
+#job .share{width:22px;height:22px}
+#job b{color:var(--ink);font-weight:600}
+#srclog{display:none;margin:10px 0 0;max-height:200px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:11.5px/1.6 var(--mono);color:var(--ink2);white-space:pre-wrap}
+#srclog.on{display:block}
+.keys{width:100%;border-collapse:collapse}
+.keys td{padding:6px 0;border-top:1px solid var(--line);vertical-align:top}
+.keys td:first-child{width:42%;padding-right:12px;white-space:nowrap}
+.keys code{font:12.5px var(--mono);color:var(--ink)}
+.keys td+td{color:var(--ink2)}
+#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:6px;font-size:12.5px;opacity:0;transition:opacity .15s;pointer-events:none;z-index:60}
+#toast.on{opacity:1}
+
+@media (max-width:1180px){main{grid-template-columns:var(--rail) minmax(0,1fr)}#preview{display:none}}
+@media (max-width:760px){
+  :root{--rail:0px}
+  header{grid-template-columns:auto minmax(0,1fr)}
+  header .logo{padding-left:16px}header .search{margin:0 16px 0 14px}
+  .actions{display:none}body.home .actions{display:flex}
+  main{grid-template-columns:minmax(0,1fr)}#rail{display:none}
+  #results{padding:12px 16px 32px}
+  .home-in{grid-template-columns:minmax(0,1fr);gap:24px}
+  body.home .logo{font-size:72px}
+  #status .r{display:none}
+  .hh .meta{display:none}
+}
+</style>
+</head>
+<body class="home">
+<div id="app">
+  <header>
+    <a class="logo" id="logo" title="halo home">hal<span class="mark" aria-hidden="true"><span class="track"></span><span class="spin"><span class="arc"></span><i></i></span></span></a>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <div class="inputwrap"><div id="ghost"></div><input id="q" autocomplete="off" spellcheck="false" autofocus placeholder="Search code, notes and docs"></div>
+      <kbd>/</kbd>
+    </div>
+    <div class="actions">
+      <button class="btn quiet" id="srcBtn">Sources</button>
+      <button class="btn quiet" id="helpBtn" aria-label="Shortcuts and syntax">?</button>
+    </div>
+  </header>
+  <section id="home"><div class="home-in" id="homeIn"></div></section>
+  <main>
+    <nav id="rail" aria-label="Filters"></nav>
+    <section id="results"></section>
+    <aside id="preview">
+      <div id="pvhead"><div id="pvpath"></div><span id="pvbtns"></span></div>
+      <div id="pvbody"><div id="pvcode"></div><div id="minimap"></div><div id="pvempty"><span class="mark still" aria-hidden="true"><span class="track"></span><span class="spin"><span class="arc"></span><i></i></span></span><span>Select a result to preview it</span></div></div>
+    </aside>
+  </main>
+  <footer id="status"><span class="mark still" aria-hidden="true"><span class="track"></span><span class="spin"><span class="arc"></span><i></i></span></span><span id="stLeft"></span><span class="r" id="stRight"></span></footer>
+</div>
+
+<div class="overlay" id="help"><div class="modal">
+  <div class="mh"><h2>Shortcuts and syntax</h2><button class="btn quiet" data-close aria-label="Close">Esc</button></div>
+  <div class="mb">
+    <table class="keys">
+      <tr><td><kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd></td><td>Focus the search field</td></tr>
+      <tr><td><kbd>↑</kbd> <kbd>↓</kbd>, or <kbd>j</kbd> <kbd>k</kbd></td><td>Move through results</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>Accept the grey completion</td></tr>
+      <tr><td><kbd>Ctrl</kbd> <kbd>↵</kbd>, or <kbd>o</kbd></td><td>Open in VS Code at the line, or open the page</td></tr>
+      <tr><td><kbd>y</kbd></td><td>Copy the path</td></tr>
+      <tr><td><kbd>1</kbd> to <kbd>4</kbd></td><td>All, code, notes, web pages</td></tr>
+      <tr><td><kbd>s</kbd></td><td>Sources: add folders and docs sites</td></tr>
+    </table>
+    <h3>Query syntax</h3>
+    <table class="keys">
+      <tr><td><code>"exact phrase"</code></td><td>Words in this order</td></tr>
+      <tr><td><code>-word</code></td><td>Leave out documents with this word</td></tr>
+      <tr><td><code>lang:go</code> <code>ext:md</code></td><td>Language or file extension</td></tr>
+      <tr><td><code>kind:code</code> <code>kind:web</code></td><td>Kind of document</td></tr>
+      <tr><td><code>path:src</code> <code>repo:halo</code></td><td>Path contains, or top-level folder</td></tr>
+      <tr><td><code>site:docs.python.org</code></td><td>One crawled site</td></tr>
+      <tr><td><code>sym:Config</code></td><td>Files that define a matching symbol</td></tr>
+      <tr><td><code>newer:7d</code></td><td>Changed in the last 7 days (h, d, w, m, y)</td></tr>
+      <tr><td><code>/TODO|FIXME/</code></td><td>Regular expression over every file</td></tr>
+      <tr><td><code>!gh</code> <code>!so</code> <code>!g</code> <code>!mdn</code></td><td>Send the rest of the query to the web</td></tr>
+    </table>
+  </div>
+</div></div>
+
+<div class="overlay" id="sources"><div class="modal">
+  <div class="mh"><h2>Sources</h2><button class="btn quiet" data-close aria-label="Close">Esc</button></div>
+  <div class="mb">
+    <div id="srclist"></div>
+    <h3>Add a folder</h3>
+    <div class="field"><input id="addPath" placeholder="D:\Coding\project"><button class="btn primary" id="addBtn">Index</button></div>
+    <h3>Crawl a documentation site</h3>
+    <div class="field"><input id="crawlUrl" placeholder="https://docs.python.org/3/library/"><select id="crawlMax" aria-label="Pages"><option value="100">100 pages</option><option value="300" selected>300 pages</option><option value="1000">1,000 pages</option><option value="3000">3,000 pages</option></select><button class="btn primary" id="crawlBtn">Crawl</button></div>
+    <div id="job"><span class="mark still" aria-hidden="true"><span class="track"></span><span class="spin"><span class="arc"></span><i></i></span></span><span class="share" id="jobRing" style="--p:0"></span><span id="jobText"></span></div>
+    <pre id="srclog"></pre>
+  </div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+{
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const qEl = $('#q'), ghostEl = $('#ghost'), R = $('#results');
+const S = { kind: '', lang: '', src: '', page: 0, res: null, hits: [], sel: -1, ctrl: null, complete: '', pv: null, re: null };
+const docCache = new Map();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+
+const svg = d => `<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+  all: svg('<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>'),
+  code: svg('<path d="M9.5 1.5H4.2a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V4.8z"/><path d="M9.5 1.5v3.3h3.3"/><path d="M6.6 8.2 5.2 9.6l1.4 1.4M9.4 8.2l1.4 1.4-1.4 1.4"/>'),
+  note: svg('<path d="M9.5 1.5H4.2a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V4.8z"/><path d="M9.5 1.5v3.3h3.3"/><path d="M5.6 8.3h4.8M5.6 10.8h3.4"/>'),
+  web: svg('<circle cx="8" cy="8" r="6.3"/><path d="M1.7 8h12.6M8 1.7c1.8 1.9 2.7 4 2.7 6.3S9.8 12.4 8 14.3C6.2 12.4 5.3 10.3 5.3 8S6.2 3.6 8 1.7z"/>'),
+  folder: svg('<path d="M1.8 4.2a1 1 0 0 1 1-1h3.4l1.5 1.6h5.5a1 1 0 0 1 1 1v6.9a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z"/>'),
+};
+const LANG = {
+  go: ['Go', '#00ADD8'], py: ['Python', '#3572A5'], js: ['JavaScript', '#f1e05a'], ts: ['TypeScript', '#3178c6'], rs: ['Rust', '#dea584'],
+  c: ['C', '#8a8a8a'], cpp: ['C++', '#f34b7d'], cs: ['C#', '#178600'], java: ['Java', '#b07219'], kt: ['Kotlin', '#A97BFF'], rb: ['Ruby', '#cc342d'],
+  php: ['PHP', '#4F5D95'], sh: ['Shell', '#89e051'], ps1: ['PowerShell', '#5391FE'], bat: ['Batch', '#C1F12E'], md: ['Markdown', '#4a8ad8'],
+  txt: ['Text', ''], log: ['Log', ''], json: ['JSON', '#cbcb41'], yaml: ['YAML', '#cb171e'], toml: ['TOML', '#9c4221'], html: ['HTML', '#e34c26'],
+  xml: ['XML', '#0060ac'], css: ['CSS', '#663399'], asm: ['Assembly', '#6E4C13'], s: ['Assembly', '#6E4C13'], sql: ['SQL', '#e38c00'],
+  make: ['Makefile', '#427819'], docker: ['Dockerfile', '#384d54'], csv: ['CSV', '#237346'], web: ['Web page', ''], lua: ['Lua', '#000080'],
+  swift: ['Swift', '#F05138'], dart: ['Dart', '#00B4AB'], ini: ['INI', ''], proto: ['Protobuf', ''], tex: ['TeX', '#3D6117'], rst: ['reST', ''],
+};
+const langName = l => LANG[l]?.[0] || (l || '').toUpperCase();
+const langDot = l => LANG[l]?.[1] ? `<i class="rd" style="--c:${LANG[l][1]}"></i>` : '<i class="rd"></i>';
+const MARK = '<span class="mark still" aria-hidden="true"><span class="track"></span><span class="spin"><span class="arc"></span><i></i></span></span>';
+
+/* ---------- syntax highlighting ---------- */
+const KW = {
+  c: 'auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false NULL nullptr class public private protected virtual override template typename namespace using new delete this throw try catch operator friend constexpr noexcept size_t uint8_t uint16_t uint32_t uint64_t int32_t int64_t',
+  js: 'break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield async await of static get set null undefined true false from as type interface enum implements private public protected readonly declare namespace abstract keyof',
+  py: 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self match case',
+  go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false iota any error string int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 uintptr byte rune bool float32 float64 make len cap append new panic recover copy delete close min max clear',
+  rs: 'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while Some None Ok Err',
+  java: 'abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static super switch synchronized this throw throws transient try void volatile while true false null var val fun when object override suspend data sealed open internal is in out let string bool decimal namespace using readonly async await get set record struct',
+  sh: 'if then else elif fi for while do done case esac in function return local export echo exit set unset source alias declare readonly shift test cd',
+  ps1: 'function param if else elseif foreach for while do switch return begin process end try catch finally throw break continue $true $false $null',
+  sql: 'select from where insert update delete into values create table drop alter index join left right inner outer on group by order having limit as and or not null primary key foreign references distinct union all case when then else end with',
+  rb: 'def end class module if elsif else unless while until for in do return yield begin rescue ensure raise true false nil self require puts',
+  lua: 'and break do else elseif end false for function goto if in local nil not or repeat return then true until while',
+  data: 'true false null yes no on off',
+  docker: 'FROM RUN CMD COPY ADD ENV ARG WORKDIR EXPOSE ENTRYPOINT USER VOLUME LABEL AS',
+};
+function mk(kw, o = {}) { return Object.assign({ kw: new Set(kw.split(' ')), line: '//', block: ['/*', '*/'], str: '"\'', types: true, dash: false, ci: false }, o); }
+const LANGS = {};
+LANGS.go = mk(KW.go, { str: '"\'`' });
+LANGS.js = LANGS.ts = LANGS.vue = LANGS.svelte = mk(KW.js, { str: '"\'`' });
+LANGS.py = mk(KW.py, { line: '#', block: null });
+LANGS.rs = mk(KW.rs, { str: '"' });
+LANGS.c = LANGS.cpp = mk(KW.c);
+LANGS.java = LANGS.cs = LANGS.kt = LANGS.scala = LANGS.swift = LANGS.dart = mk(KW.java);
+LANGS.php = mk(KW.js + ' function echo array');
+LANGS.sh = LANGS.make = mk(KW.sh, { line: '#', block: null, types: false, dash: true });
+LANGS.ps1 = mk(KW.ps1, { line: '#', block: ['<#', '#>'], types: false, dash: true, ci: true });
+LANGS.bat = mk('echo set if else goto call exit for in do not exist setlocal endlocal', { line: '::', block: null, types: false, ci: true });
+LANGS.sql = mk(KW.sql, { line: '--', types: false, ci: true });
+LANGS.rb = LANGS.ex = mk(KW.rb, { line: '#', block: null });
+LANGS.lua = mk(KW.lua, { line: '--', block: ['--[[', ']]'] });
+LANGS.yaml = LANGS.toml = LANGS.ini = mk(KW.data, { line: '#', block: null, types: false, dash: true });
+LANGS.json = mk(KW.data, { line: null, block: null, types: false });
+LANGS.css = mk('', { line: null, types: false, dash: true });
+LANGS.html = LANGS.xml = mk('', { line: null, block: ['<!--', '-->'], types: false, html: true, dash: true });
+LANGS.docker = mk(KW.docker, { line: '#', block: null, types: false });
+LANGS.proto = LANGS.graphql = LANGS.zig = mk(KW.go + ' message service rpc returns repeated optional pub fn');
+LANGS.md = { md: true };
+const NUM = /0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+const WORD = /[A-Za-z_$@][\w$]*/y, WORDD = /[A-Za-z_$@][\w$-]*/y, TAG = /<\/?[\w-]+/y;
+
+function lexMd(line, st) {
+  if (/^\s*(```|~~~)/.test(line)) { st.fence = !st.fence; return [[line, 'cm']]; }
+  if (st.fence) return [[line, '']];
+  if (/^#{1,6}\s/.test(line)) return [[line, 'hd']];
+  const out = []; let last = 0, m;
+  const re = /`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\)|\[\[[^\]]+\]\]/g;
+  while ((m = re.exec(line))) {
+    if (m.index > last) out.push([line.slice(last, m.index), '']);
+    const t = m[0];
+    out.push([t, t[0] === '`' ? 'st' : t[0] === '*' ? 'b' : 'lk']);
+    last = m.index + t.length;
+  }
+  if (last < line.length) out.push([line.slice(last), '']);
+  return out;
+}
+function lex(line, L, st) {
+  if (L.md) return lexMd(line, st);
+  const out = []; const n = line.length; let i = 0, plain = '';
+  const flush = () => { if (plain) { out.push([plain, '']); plain = ''; } };
+  const push = (t, c) => { flush(); out.push([t, c]); };
+  while (i < n) {
+    if (st.block) {
+      const e = line.indexOf(st.block, i);
+      if (e < 0) { push(line.slice(i), 'cm'); return out; }
+      push(line.slice(i, e + st.block.length), 'cm'); i = e + st.block.length; st.block = null; continue;
+    }
+    const ch = line[i];
+    if (L.block && line.startsWith(L.block[0], i)) {
+      const e = line.indexOf(L.block[1], i + L.block[0].length);
+      if (e < 0) { push(line.slice(i), 'cm'); st.block = L.block[1]; return out; }
+      push(line.slice(i, e + L.block[1].length), 'cm'); i = e + L.block[1].length; continue;
+    }
+    if (L.line && line.startsWith(L.line, i)) { push(line.slice(i), 'cm'); return out; }
+    if (L.html && ch === '<') { TAG.lastIndex = i; const m = TAG.exec(line); if (m) { push(m[0], 'kw'); i += m[0].length; continue; } }
+    if (L.str.includes(ch)) {
+      let j = i + 1;
+      while (j < n && line[j] !== ch) { if (line[j] === '\\') j++; j++; }
+      push(line.slice(i, j + 1), 'st'); i = j + 1; continue;
+    }
+    if (ch >= '0' && ch <= '9' && !/[\w$]/.test(line[i - 1] || '')) {
+      NUM.lastIndex = i; const m = NUM.exec(line);
+      if (m) { push(m[0], 'nu'); i += m[0].length; continue; }
+    }
+    if (/[A-Za-z_$@]/.test(ch)) {
+      const W = L.dash ? WORDD : WORD; W.lastIndex = i; const w = W.exec(line)[0];
+      let c = '';
+      if (L.kw.has(L.ci ? w.toLowerCase() : w)) c = 'kw';
+      else {
+        let k = i + w.length; while (line[k] === ' ') k++;
+        if (line[k] === '(') c = 'fn';
+        else if (L.types && /^[A-Z][a-z0-9]\w*$/.test(w)) c = 'ty';
+      }
+      if (c) push(w, c); else plain += w;
+      i += w.length; continue;
+    }
+    plain += ch; i++;
+  }
+  flush();
+  return out;
+}
+function atB(s, i) {
+  if (i === 0) return true;
+  const p = s[i - 1], c = s[i];
+  if (p === '_') return true;
+  if (/[\p{L}\p{N}]/u.test(p)) return /[a-z0-9]/.test(p) && /[A-Z]/.test(c);
+  return true;
+}
+function mergeR(rs) {
+  rs.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const r of rs) { const l = out[out.length - 1]; if (l && r[0] <= l[1]) l[1] = Math.max(l[1], r[1]); else out.push([r[0], r[1]]); }
+  return out;
+}
+function termRanges(line, terms) {
+  if (!terms || !terms.length || !line) return [];
+  const lower = line.toLowerCase();
+  if (lower.length !== line.length) return [];
+  const rs = [];
+  for (const t of terms) for (let i = lower.indexOf(t); i !== -1; i = lower.indexOf(t, i + 1)) if (atB(line, i)) rs.push([i, i + t.length]);
+  return mergeR(rs);
+}
+function regexRanges(line, re) {
+  const rs = []; re.lastIndex = 0; let m, guard = 0;
+  while ((m = re.exec(line)) && guard++ < 200) {
+    if (!m[0].length) { re.lastIndex++; continue; }
+    rs.push([m.index, m.index + m[0].length]);
+  }
+  return rs;
+}
+const rangesFor = line => S.re ? regexRanges(line, S.re) : termRanges(line, S.res?.terms);
+function renderLine(text, L, st, ranges) {
+  const toks = L ? lex(text, L, st) : [[text, '']];
+  let html = '', pos = 0, ri = 0;
+  for (const [t, c] of toks) {
+    let s = 0;
+    while (s < t.length) {
+      const abs = pos + s;
+      while (ri < ranges.length && ranges[ri][1] <= abs) ri++;
+      const inM = ri < ranges.length && ranges[ri][0] <= abs;
+      let end = t.length;
+      if (ri < ranges.length) end = Math.min(end, (inM ? ranges[ri][1] : ranges[ri][0]) - pos);
+      const piece = esc(t.slice(s, end));
+      let h = c ? `<span class="${c}">${piece}</span>` : piece;
+      if (inM) h = `<mark>${h}</mark>`;
+      html += h; s = end;
+    }
+    pos += t.length;
+  }
+  return html;
+}
+
+/* ---------- search ---------- */
+let debounceT = 0, busyT = 0;
+function busy(on) {
+  clearTimeout(busyT);
+  if (on) busyT = setTimeout(() => document.body.classList.add('busy'), 150);
+  else document.body.classList.remove('busy');
+}
+async function search(o = {}) {
+  const q = qEl.value;
+  if (!q.trim()) { goHome(); return null; }
+  S.ctrl?.abort();
+  const ctrl = S.ctrl = new AbortController();
+  const page = o.append ? S.page + 1 : 0;
+  const p = new URLSearchParams({ q, page, per: 15 });
+  if (S.kind) p.set('kind', S.kind);
+  if (S.lang) p.set('lang', S.lang);
+  if (S.src) p.set('src', S.src);
+  if (o.instant) p.set('instant', '1');
+  let res;
+  busy(true);
+  try {
+    res = await (await fetch('/api/search?' + p, { signal: ctrl.signal })).json();
+  } catch (e) {
+    if (e.name !== 'AbortError') { busy(false); toast('Search failed: ' + e.message); }
+    return null;
+  }
+  if (ctrl !== S.ctrl) return null;
+  busy(false);
+  S.page = page;
+  document.body.className = 'results';
+  setURL(o.push);
+  render(res, o.append);
+  return res;
+}
+function setURL(push) {
+  const p = new URLSearchParams({ q: qEl.value });
+  if (S.kind) p.set('kind', S.kind);
+  if (S.lang) p.set('lang', S.lang);
+  if (S.src) p.set('src', S.src);
+  const url = '/?' + p;
+  if (url === location.pathname + location.search) return;
+  push ? history.pushState(null, '', url) : history.replaceState(null, '', url);
+}
+function took(us) { return us < 1000 ? (us / 1000).toFixed(2) + ' ms' : us < 10000 ? (us / 1000).toFixed(1) + ' ms' : Math.round(us / 1000) + ' ms'; }
+
+function render(res, append) {
+  S.res = res;
+  S.re = null;
+  if (res.regex && res.pattern) { try { S.re = new RegExp(res.pattern, /\p{Lu}/u.test(res.pattern) ? 'g' : 'gi'); } catch { } }
+  $('#rail').innerHTML = railHTML(res);
+  if (!append) {
+    let h = '';
+    if (res.bang) {
+      const u = new URL(res.bang), rest = new URLSearchParams(u.search).values().next().value || '';
+      h += `<p class="notice">Press <kbd>↵</kbd> to search <b>${esc(u.hostname.replace(/^www\./, ''))}</b> for “${esc(rest)}”.</p>`;
+    }
+    if (res.error) h += `<p class="notice err">${esc(res.error)}</p>`;
+    if (res.corrected) h += `<p class="notice">No results for your spelling. Showing results for <a data-q="${esc(res.corrected)}">${esc(res.corrected)}</a>.</p>`;
+    if (res.partial && !res.regex) h += `<p class="notice">No document has every word; these have some of them.</p>`;
+    if (res.featured) h += answerHTML(res.featured);
+    R.innerHTML = h + '<div id="list"></div><div id="more"></div>';
+    R.scrollTop = 0;
+    S.hits = [];
+    S.sel = -1;
+  }
+  const base = S.hits.length;
+  $('#list').insertAdjacentHTML('beforeend', res.hits.map((x, j) => hitHTML(x, base + j)).join(''));
+  S.hits.push(...res.hits);
+  const left = res.total - S.hits.length;
+  $('#more').innerHTML = left > 0 ? `<button class="btn more" id="moreBtn">Show ${fmt(Math.min(left, res.per))} more of ${fmt(left)} <kbd>n</kbd></button>` : S.hits.length ? '' : emptyHTML(res);
+  $('#stLeft').textContent = `${fmt(res.total)} ${res.total === 1 ? 'result' : 'results'} in ${took(res.took_us)}` + (res.regex ? ', regex' : '');
+  if (!append) {
+    if (S.hits.length) select(0, true);
+    else if (res.featured) { $('#answer').classList.add('sel'); previewAnswer(res.featured); }
+    else clearPreview();
+  }
+  ghost(res);
+}
+function railHTML(res) {
+  const kinds = [['', 'All results', I.all], ['code', 'Code', I.code], ['note', 'Notes', I.note], ['web', 'Web pages', I.web]];
+  let h = '<div class="facet"><h3>Type</h3>' + kinds.map(([k, label, ic]) => {
+    const n = k ? res.kinds[k] || 0 : res.kinds.all || 0;
+    if (k && !n && S.kind !== k) return '';
+    return `<button class="${S.kind === k ? 'on' : ''}" data-kind="${k}">${ic}<span class="lbl">${label}</span><span class="n">${fmt(n)}</span></button>`;
+  }).join('') + '</div>';
+  if (res.langs.length) h += '<div class="facet"><h3>Language</h3>' + res.langs.map(l =>
+    `<button class="${S.lang === l.lang ? 'on' : ''}" data-lang="${esc(l.lang)}">${langDot(l.lang)}<span class="lbl">${esc(langName(l.lang))}</span><span class="n">${fmt(l.n)}</span></button>`).join('') + '</div>';
+  if (res.sources.length) h += '<div class="facet"><h3>Source</h3>' + res.sources.map(s =>
+    `<button class="${S.src === s.key ? 'on' : ''}" data-src="${esc(s.key)}" title="${esc(s.key)}">${s.site ? I.web : I.folder}<span class="lbl">${esc(s.label)}</span><span class="n">${fmt(s.n)}</span></button>`).join('') + '</div>';
+  if (S.kind || S.lang || S.src) h += '<button class="clear" data-clear>Clear filters</button>';
+  return h;
+}
+function ago(ms) {
+  const d = (Date.now() - ms) / 1000;
+  if (d < 60) return 'just now';
+  if (d < 3600) return Math.floor(d / 60) + ' min ago';
+  if (d < 86400) return Math.floor(d / 3600) + ' h ago';
+  if (d < 86400 * 30) return Math.floor(d / 86400) + ' d ago';
+  return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d > 86400 * 300 ? 'numeric' : undefined });
+}
+function shortDir(segs) {
+  if (segs.length > 5) segs = [segs[0], '…', ...segs.slice(-3)];
+  return segs.length ? segs.join('/') + '/' : '';
+}
+function codeHTML(lines, lang, defLine) {
+  const L = LANGS[lang], st = {};
+  let prev = 0, out = '';
+  for (const s of lines) {
+    if (prev && s.n && s.n !== prev + 1) out += '<div class="gap"></div>';
+    prev = s.n;
+    const rs = s.marks ? s.marks : rangesFor(s.text);
+    out += `<div class="l${defLine === s.n ? ' def' : ''}"><span class="n">${s.n || ''}</span><span class="t">${renderLine(s.text, L, st, rs) || ' '}</span></div>`;
+  }
+  return out;
+}
+function hitHTML(h, i) {
+  const web = h.kind === 'web';
+  const meta = [];
+  if (h.count) meta.push(`${fmt(h.count)} ${h.count === 1 ? 'match' : 'matches'}`);
+  if (!web) meta.push(esc(langName(h.lang)));
+  if (!web && h.mtime) meta.push(ago(h.mtime));
+  let path, body;
+  if (web) {
+    let u; try { u = new URL(h.path); } catch { u = { host: h.rel, pathname: '' }; }
+    path = `<span class="p">${esc(u.host)}${esc(decodeURI(u.pathname))}</span>`;
+    const paras = (h.snippet || []).map(s => `<p>${renderLine(s.text, null, {}, s.marks || rangesFor(s.text))}</p>`).join('');
+    body = `<div class="prose"><a class="tt" href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.title || h.rel)}</a>${paras}</div>`;
+  } else {
+    const segs = h.rel.split('/'), file = segs.pop();
+    path = `<span class="p">${esc(shortDir(segs))}<a href="${esc(h.url)}" title="Open in VS Code">${esc(file)}</a>${h.line ? `<span class="ln">:${h.line}</span>` : ''}</span>`;
+    body = (h.snippet || []).length ? `<div class="code">${codeHTML(h.snippet, h.lang)}</div>` : '';
+  }
+  const syms = (h.syms || []).length ? `<div class="syms">${h.syms.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : '';
+  return `<article class="hit" data-i="${i}"><div class="hh">${I[h.kind] || I.code}${path}<span class="meta">${meta.map(m => `<span>${m}</span>`).join('')}</span></div>${body}${syms}</article>`;
+}
+const KINDS = { func: 'Function', method: 'Method', type: 'Type', class: 'Class', mod: 'Module', macro: 'Macro', table: 'Table', target: 'Make target', section: 'Section' };
+function answerHTML(f) {
+  const where = f.prose ? f.rel : `${f.rel}:${f.line}`;
+  const ext = f.kind === 'web' ? ' target="_blank" rel="noopener"' : '';
+  const label = f.prose ? (f.kind === 'web' ? `From ${esc(hostname(f.path))}` : 'From your notes') : esc(KINDS[f.symkind] || 'Definition');
+  const body = f.prose
+    ? `<div class="prose">${f.lines.map(t => `<p>${renderLine(t, null, {}, rangesFor(t))}</p>`).join('')}</div>`
+    : `<div class="code">${codeHTML(f.lines.map((t, k) => ({ n: f.start + k, text: t })), f.lang, f.line)}</div>`;
+  return `<section class="answer" id="answer"><div class="ah">${MARK}<span class="al">${label}</span><span class="an${f.prose ? ' sans' : ''}">${esc(f.name)}</span><a class="ap" href="${esc(f.url)}"${ext}>${esc(where)}</a></div>${body}</section>`;
+}
+function hostname(u) { try { return new URL(u).hostname; } catch { return u; } }
+function emptyHTML(res) {
+  if (!res.docs) return `<div class="empty"><h2>Nothing is indexed yet</h2><p>Add a folder of code or crawl a documentation site to start searching.</p><button class="btn primary" data-open-sources>Add a source</button></div>`;
+  const q = encodeURIComponent(qEl.value.trim());
+  const filtered = S.kind || S.lang || S.src;
+  return `<div class="empty"><h2>No results for “${esc(qEl.value.trim())}”</h2><ul>
+    <li>Use fewer words, or the start of a word</li>
+    <li>Grep for it instead: <code>/${esc(qEl.value.trim())}/</code></li>
+    ${filtered ? '<li><a class="lk" data-clear href="#">Clear the filters</a> on the left</li>' : ''}</ul>
+    <div class="webs"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}">Search Google</a><a class="btn" target="_blank" rel="noopener" href="https://github.com/search?type=code&q=${q}">Search GitHub code</a><a class="btn" target="_blank" rel="noopener" href="https://stackoverflow.com/search?q=${q}">Search Stack Overflow</a></div></div>`;
+}
+function ghost(res) {
+  S.complete = '';
+  ghostEl.innerHTML = '';
+  const v = qEl.value;
+  if (!res.complete || res.q !== v || document.activeElement !== qEl) return;
+  if (!/\w$/.test(v) || qEl.selectionStart !== v.length || qEl.scrollWidth > qEl.clientWidth) return;
+  S.complete = res.complete;
+  ghostEl.innerHTML = `${esc(v)}<span>${esc(res.complete)}</span>`;
+}
+function acceptGhost() {
+  if (!S.complete) return;
+  qEl.value += S.complete;
+  S.complete = ''; ghostEl.innerHTML = '';
+  search({ instant: true });
+}
+
+/* ---------- selection and preview ---------- */
+function select(i, noScroll) {
+  if (!S.hits.length) return;
+  i = Math.max(0, Math.min(i, S.hits.length - 1));
+  S.sel = i;
+  $('#answer')?.classList.remove('sel');
+  $$('.hit.sel').forEach(e => e.classList.remove('sel'));
+  const el = $(`.hit[data-i="${i}"]`);
+  if (el) { el.classList.add('sel'); if (!noScroll) el.scrollIntoView({ block: 'nearest' }); }
+  clearTimeout(S.pvT);
+  S.pvT = setTimeout(() => preview(S.hits[i]), 40);
+}
+function clearPreview() {
+  S.pv = null;
+  $('#pvcode').innerHTML = ''; $('#minimap').innerHTML = ''; $('#pvpath').innerHTML = ''; $('#pvbtns').innerHTML = '';
+  $('#pvempty').style.display = '';
+}
+async function preview(h) {
+  if (!h) return;
+  S.pv = h;
+  let d = docCache.get(h.id);
+  if (!d) {
+    const r = await fetch('/api/doc?id=' + h.id);
+    if (!r.ok) { if (S.pv === h) { clearPreview(); toast('That file changed; refreshing'); search(); } return; }
+    d = await r.json();
+    docCache.set(h.id, d);
+    if (docCache.size > 60) docCache.delete(docCache.keys().next().value);
+  }
+  if (S.pv === h) renderPreview(d, h);
+}
+function previewAnswer(f) { preview({ id: f.id, kind: f.kind, url: f.url, line: f.line, path: f.path, rel: f.rel, lang: f.lang }); }
+function renderPreview(d, h) {
+  $('#pvempty').style.display = 'none';
+  const web = d.kind === 'web';
+  const box = $('#pvcode');
+  box.className = web ? 'prose' : '';
+  if (web) $('#pvpath').innerHTML = `<b>${esc(d.title)}</b>`;
+  else { const segs = d.rel.split('/'), file = segs.pop(); $('#pvpath').innerHTML = `${esc(shortDir(segs))}<b>${esc(file)}</b>`; }
+  $('#pvpath').title = d.path;
+  $('#pvpath').classList.toggle('web', web);
+  $('#pvbtns').innerHTML = `<button class="btn quiet" id="pvCopy">Copy ${web ? 'link' : 'path'} <kbd>y</kbd></button><button class="btn lit" id="pvOpen">${web ? 'Open page' : 'Open in VS Code'} <kbd>o</kbd></button>`;
+  const lines = d.content.split('\n');
+  const MAX = 20000, total = Math.min(lines.length, MAX);
+  const L = web ? null : LANGS[d.lang];
+  const heads = new Set((d.symbols || []).filter(s => /^h\d$/.test(s.kind)).map(s => s.line));
+  const st = {}, hitLines = [], parts = new Array(total);
+  for (let i = 0; i < total; i++) {
+    const t = lines[i], long = t.length > 4000;
+    const rs = long ? [] : rangesFor(t);
+    if (rs.length) hitLines.push(i + 1);
+    const body = long ? esc(t.slice(0, 4000)) + '…' : renderLine(t, L, st, rs);
+    parts[i] = `<div class="l${rs.length ? ' mt' : ''}${web && heads.has(i + 1) ? ' h' : ''}" id="L${i + 1}"><span class="n">${i + 1}</span><span class="t">${body || ' '}</span></div>`;
+  }
+  if (lines.length > MAX) parts.push(`<div class="l"><span class="n"></span><span class="t cm">${fmt(lines.length - MAX)} more lines not shown</span></div>`);
+  box.innerHTML = parts.join('');
+  const target = h.line || hitLines[0] || 1;
+  $('#minimap').innerHTML = hitLines.slice(0, 500).map(n => `<i style="top:${((n - 1) / total * 100).toFixed(3)}%" data-n="${n}"${n === target ? ' class="f"' : ''}></i>`).join('');
+  const el = document.getElementById('L' + target);
+  if (el) { el.classList.add('focus'); el.scrollIntoView({ block: 'center' }); } else box.scrollTop = 0;
+}
+function openHit(h) {
+  if (!h) return;
+  if (h.kind === 'web') window.open(h.url, '_blank', 'noopener');
+  else { location.href = h.url; toast('Opening in VS Code'); }
+}
+function copyPath(h) {
+  if (!h) return;
+  const web = h.kind === 'web';
+  navigator.clipboard.writeText(web ? h.path : h.path + (h.line ? ':' + h.line : '')).then(() => toast(web ? 'Link copied' : 'Path copied'));
+}
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1500); }
+
+/* ---------- home ---------- */
+const TRIES = [['func main', 'definitions come first'], ['"error handling"', 'exact phrase'], ['/TODO|FIXME/', 'regex over every file'], ['newer:7d', 'changed this week'], ['lang:md', 'only Markdown'], ['!gh ripgrep', 'hand off to GitHub']];
+async function loadHome() {
+  let s;
+  try { s = await (await fetch('/api/stats')).json(); } catch { return; }
+  if (!s.docs) {
+    $('#homeIn').innerHTML = `<div class="first-run"><p>Nothing is indexed yet. Add a folder of code or notes, or crawl a documentation site, and it becomes searchable here.</p><button class="btn primary" data-open-sources>Add a source</button></div>`;
+  } else {
+    const share = n => `<span class="share" style="--p:${(n / s.docs).toFixed(4)}" title="${Math.round(n / s.docs * 100)}% of the index"></span>`;
+    const rows = [...s.roots.map(r => [share(r.docs), r.label, r.path, r.docs]), ...s.sites.map(x => [share(x.docs), x.host, x.seed.replace(/^https?:\/\//, ''), x.docs])];
+    $('#homeIn').innerHTML = `<div><h2>Indexed</h2><ul class="list">${rows.map(([ic, lb, pt, n]) => `<li>${ic}<span class="lb">${esc(lb)}</span><span class="pt" title="${esc(pt)}">${esc(pt)}</span><span class="n">${fmt(n)}</span></li>`).join('')}</ul>`
+      + `<p class="total">${fmt(s.docs)} documents and ${fmt(s.terms)} terms, ${(s.bytes / 1048576).toFixed(1)} MB of text.</p></div>`
+      + `<div><h2>Try</h2><ul class="list">${TRIES.map(([q, d]) => `<li><button data-q="${esc(q)}">${esc(q)}</button><span class="d">${d}</span></li>`).join('')}</ul></div>`;
+  }
+  $('#stLeft').textContent = `halo ${s.version}`;
+}
+function goHome() {
+  document.body.className = 'home';
+  if (location.search) history.replaceState(null, '', '/');
+  R.innerHTML = ''; S.hits = []; S.res = null; ghostEl.innerHTML = '';
+  clearPreview(); loadHome();
+}
+function loadFromURL() {
+  const p = new URLSearchParams(location.search);
+  qEl.value = p.get('q') || '';
+  S.kind = p.get('kind') || ''; S.lang = p.get('lang') || ''; S.src = p.get('src') || '';
+  if (qEl.value.trim()) search(); else goHome();
+}
+function setFilter(k, v) { S[k] = S[k] === v ? '' : v; if (qEl.value.trim()) search({ push: true }); }
+
+/* ---------- sources ---------- */
+async function openSources() {
+  $('#sources').classList.add('open');
+  const s = await (await fetch('/api/stats')).json();
+  const share = n => `<span class="share" style="--p:${(n / Math.max(s.docs, 1)).toFixed(4)}" title="${Math.round(n / Math.max(s.docs, 1) * 100)}% of the index"></span>`;
+  const rows = [
+    ...s.roots.map(r => `<div class="row">${share(r.docs)}<span class="lb">${esc(r.label)}</span><span class="pt" title="${esc(r.path)}">${esc(r.path)}</span><span class="n">${fmt(r.docs)}</span><button class="btn quiet" data-rm="${esc(r.path)}">Remove</button></div>`),
+    ...s.sites.map(x => `<div class="row">${share(x.docs)}<span class="lb">${esc(x.host)}</span><span class="pt" title="${esc(x.seed)}">${esc(x.seed)}</span><span class="n">${fmt(x.docs)}</span><button class="btn quiet" data-recrawl="${esc(x.seed)}">Recrawl</button><button class="btn quiet" data-rm="${esc(x.seed)}">Remove</button></div>`),
+  ];
+  $('#srclist').innerHTML = rows.length ? rows.join('') : '<p style="color:var(--ink3);margin:0">No sources yet.</p>';
+}
+// admin runs a job on the server and shows it as the halo: a spinning mark
+// while indexing, and a ring that fills as a crawl fetches its pages.
+async function admin(body) {
+  const log = $('#srclog'), job = $('#job'), ring = $('#jobRing'), text = $('#jobText'), mark = $('.mark', job);
+  const crawl = body.cmd === 'crawl', max = body.max || 300, target = esc(body.args[0].replace(/^https?:\/\//, ''));
+  const verb = crawl ? 'Crawling' : body.cmd === 'add' ? 'Indexing' : 'Removing';
+  log.textContent = ''; log.classList.add('on'); job.classList.add('on');
+  ring.style.display = crawl ? '' : 'none'; mark.style.display = crawl ? 'none' : '';
+  ring.style.setProperty('--p', 0);
+  text.innerHTML = `${verb} <b>${target}</b>`;
+  document.body.classList.add('working');
+  try {
+    const r = await fetch('/api/admin', { method: 'POST', headers: { 'X-Halo': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      log.textContent += dec.decode(value, { stream: true });
+      log.scrollTop = log.scrollHeight;
+      if (crawl) {
+        const m = log.textContent.match(/\[(\d+)\][^\[]*$/);
+        if (m) { ring.style.setProperty('--p', Math.min(+m[1] / max, 1)); text.innerHTML = `${verb} <b>${target}</b>, ${fmt(m[1])} of ${fmt(max)} pages`; }
+      }
+    }
+  } catch (e) { log.textContent += '\n' + e.message; }
+  document.body.classList.remove('working');
+  const last = log.textContent.trim().split('\n').filter(l => /^[✓✗]/.test(l)).pop() || 'Done';
+  ring.style.setProperty('--p', 1); ring.style.display = ''; mark.style.display = 'none';
+  text.textContent = last.replace(/^[✓✗]\s*/, '');
+  docCache.clear();
+  openSources();
+  if (qEl.value.trim()) search(); else loadHome();
+}
+
+/* ---------- events ---------- */
+qEl.addEventListener('input', () => {
+  clearTimeout(debounceT);
+  ghostEl.innerHTML = ''; S.complete = '';
+  if (!qEl.value.trim()) { S.ctrl?.abort(); busy(false); if (document.body.classList.contains('results')) goHome(); return; }
+  debounceT = setTimeout(() => search({ instant: true }), 30);
+});
+qEl.addEventListener('blur', () => { ghostEl.innerHTML = ''; S.complete = ''; });
+async function submit() {
+  clearTimeout(debounceT);
+  const res = await search({ push: true });
+  if (res && res.bang) location.href = res.bang;
+}
+document.addEventListener('keydown', e => {
+  const t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+  const overlay = $('.overlay.open');
+  if (e.key === 'Escape') {
+    if (overlay) { overlay.classList.remove('open'); return; }
+    if (t === qEl) { if (S.complete) { ghostEl.innerHTML = ''; S.complete = ''; } else qEl.blur(); }
+    return;
+  }
+  if (overlay) {
+    if (e.key === 'Enter' && t.id === 'addPath') $('#addBtn').click();
+    if (e.key === 'Enter' && t.id === 'crawlUrl') $('#crawlBtn').click();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); qEl.focus(); qEl.select(); return; }
+  if (t === qEl) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); select(S.sel + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); select(S.sel - 1); }
+    else if ((e.key === 'Tab' || e.key === 'ArrowRight' && qEl.selectionStart === qEl.value.length) && S.complete) { e.preventDefault(); acceptGhost(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (e.ctrlKey || e.metaKey) openHit(S.hits[S.sel] || S.pv); else submit(); }
+    return;
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  switch (e.key) {
+    case '/': e.preventDefault(); qEl.focus(); qEl.select(); break;
+    case 'j': case 'ArrowDown': e.preventDefault(); select(S.sel + 1); break;
+    case 'k': case 'ArrowUp': e.preventDefault(); select(S.sel - 1); break;
+    case 'Enter': case 'o': openHit(S.sel < 0 ? S.pv : S.hits[S.sel]); break;
+    case 'y': copyPath(S.sel < 0 ? S.pv : S.hits[S.sel]); break;
+    case 'n': $('#moreBtn')?.click(); break;
+    case '?': $('#help').classList.add('open'); break;
+    case 's': openSources(); break;
+    case '1': case '2': case '3': case '4': S.kind = ['', 'code', 'note', 'web'][+e.key - 1]; if (qEl.value.trim()) search({ push: true }); break;
+  }
+});
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('[data-close]') || t.classList.contains('overlay')) { t.closest('.overlay').classList.remove('open'); return; }
+  const qb = t.closest('[data-q]');
+  if (qb) { e.preventDefault(); qEl.value = qb.dataset.q; search({ push: true }); qEl.focus(); return; }
+  const fk = t.closest('[data-kind]');
+  if (fk) { S.kind = fk.dataset.kind; search({ push: true }); return; }
+  const fl = t.closest('[data-lang]');
+  if (fl) { setFilter('lang', fl.dataset.lang); return; }
+  const fs = t.closest('[data-src]');
+  if (fs) { setFilter('src', fs.dataset.src); return; }
+  if (t.closest('[data-clear]')) { e.preventDefault(); S.kind = S.lang = S.src = ''; search({ push: true }); return; }
+  if (t.closest('#moreBtn')) { search({ append: true }); return; }
+  if (t.closest('#logo')) { qEl.value = ''; S.kind = S.lang = S.src = ''; goHome(); qEl.focus(); return; }
+  if (t.closest('#srcBtn') || t.closest('[data-open-sources]')) { openSources(); return; }
+  if (t.closest('#helpBtn')) { $('#help').classList.add('open'); return; }
+  if (t.closest('#pvOpen')) { openHit(S.pv); return; }
+  if (t.closest('#pvCopy')) { copyPath(S.pv); return; }
+  const tick = t.closest('#minimap i');
+  if (tick) { document.getElementById('L' + tick.dataset.n)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  const rm = t.closest('[data-rm]');
+  if (rm) { admin({ cmd: 'rm', args: [rm.dataset.rm] }); return; }
+  const rc = t.closest('[data-recrawl]');
+  if (rc) { admin({ cmd: 'crawl', args: [rc.dataset.recrawl], max: +$('#crawlMax').value }); return; }
+  if (t.closest('#addBtn')) { const v = $('#addPath').value.trim(); if (v) admin({ cmd: 'add', args: [v] }); return; }
+  if (t.closest('#crawlBtn')) { const v = $('#crawlUrl').value.trim(); if (v) admin({ cmd: 'crawl', args: [v], max: +$('#crawlMax').value }); return; }
+  if (t.closest('#answer') && !t.closest('a')) { $$('.hit.sel').forEach(x => x.classList.remove('sel')); $('#answer').classList.add('sel'); S.sel = -1; previewAnswer(S.res.featured); return; }
+  const hit = t.closest('.hit');
+  if (hit) { const i = +hit.dataset.i; if (i !== S.sel) select(i); }
+});
+document.addEventListener('dblclick', e => { const hit = e.target.closest('.hit'); if (hit) openHit(S.hits[+hit.dataset.i]); });
+window.addEventListener('popstate', loadFromURL);
+$('#stRight').innerHTML = '<span><kbd>↑</kbd><kbd>↓</kbd> Select</span><span><kbd>Ctrl ↵</kbd> Open</span><span><kbd>/</kbd> Search</span><span><kbd>?</kbd> Help</span>';
+loadFromURL();
+}
+</script>
+</body>
+</html>

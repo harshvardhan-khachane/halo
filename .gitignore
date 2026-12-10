@@ -1,0 +1,8 @@
+# build output
+*.exe
+/halo
+
+# the local index: it holds the contents of everything you indexed
+/data/
+*.gob
+*.tmp
